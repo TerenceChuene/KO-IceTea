@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useTexture } from '@react-three/drei'
 import * as THREE from 'three'
@@ -337,23 +337,37 @@ function ProductPlane({ index, texture }) {
   )
 }
 
+function ProductPlaneLazy({ index, url }) {
+  const texture = useTexture(url)
+  return <ProductPlane index={index} texture={texture} />
+}
+
 function ProductField() {
-  const textures = useTexture(flavours.map((f) => f.photo))
+  const { progress } = useScrollProgress()
+  // Hero needs the first cutout immediately; load the rest as flavours approach.
+  const [readyCount, setReadyCount] = useState(1)
+
+  useEffect(() => {
+    if (progress >= 0.22) setReadyCount(flavours.length)
+  }, [progress])
+
   return (
     <group>
-      {flavours.map((flavour, index) => (
-        <ProductPlane key={flavour.id} index={index} texture={textures[index]} />
+      {flavours.slice(0, readyCount).map((flavour, index) => (
+        <Suspense key={flavour.id} fallback={null}>
+          <ProductPlaneLazy index={index} url={flavour.photo} />
+        </Suspense>
       ))}
     </group>
   )
 }
 
-function RitualLineup() {
+function RitualLineupLazy() {
   const group = useRef()
   const matRef = useRef()
   const state = useRef({ x: 0.8, y: -0.2, z: -1.5, rx: 0.05, ry: -0.15, s: 0.7, o: 0 })
   const { progressRef } = useScrollProgress()
-  const texture = useTexture('/image/cutouts/ritual-lineup.png')
+  const texture = useTexture('/image/cutouts/ritual-lineup.webp')
 
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 8
@@ -416,6 +430,22 @@ function RitualLineup() {
         />
       </mesh>
     </group>
+  )
+}
+
+function RitualLineup() {
+  const { progress } = useScrollProgress()
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    if (progress >= 0.52) setReady(true)
+  }, [progress])
+
+  if (!ready) return null
+  return (
+    <Suspense fallback={null}>
+      <RitualLineupLazy />
+    </Suspense>
   )
 }
 
